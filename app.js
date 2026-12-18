@@ -73,7 +73,7 @@
   function buildDefault(){
     return {
       date: "2026-12-20",
-      people: ["我","老婆","爸","妈"],
+      people: ["兜兜","普洱"],
       settings: {people: 8, hideDone: false, showSpec: true, compact: false},
       items: DEFAULT_ITEMS.map(function(r){
         return {id:uid(), cat:r[0], name:r[1], buyer:"", done:false, doneAt:0};
@@ -92,7 +92,7 @@
       compact: !!(d && d.settings && d.settings.compact)
     };
     if(d && Array.isArray(d.people)) s.people = d.people.filter(function(p){return typeof p==="string" && p.trim();});
-    if(!s.people.length) s.people = ["我","老婆","爸","妈"];
+    if(!s.people.length) s.people = ["兜兜","普洱"];
     (d && Array.isArray(d.items) ? d.items : []).forEach(function(it){
       if(!it || !it.name) return;
       /* 汤底食材统一归入「汤底」分类（含旧数据迁移） */
@@ -487,7 +487,7 @@
       x.title = "移出名单（不影响已填写的条目）";
       x.addEventListener("click", function(){
         state.people = state.people.filter(function(v){ return v !== p; });
-        renderPeople(); save(); scheduleUrl(); queueMeta();
+        renderPeople(); save(); scheduleUrl(); queueMeta(); render();
         toast("已移出「" + p + "」");
       });
       chip.appendChild(t); chip.appendChild(x);
@@ -499,7 +499,7 @@
     if(!name) return;
     if(state.people.indexOf(name) > -1) return;
     state.people.push(name);
-    renderPeople(); save(); scheduleUrl(); queueMeta();
+    renderPeople(); save(); scheduleUrl(); queueMeta(); render();
   }
 
   /* ---- 计数刷新 ---- */
@@ -589,13 +589,28 @@
 
     var buyerWrap = document.createElement("div");
     buyerWrap.className = "buyer";
-    var buyer = document.createElement("input");
-    buyer.value = it.buyer;
-    buyer.placeholder = "采购人";
-    buyer.setAttribute("list", "peopleList");
-    buyer.addEventListener("input", function(){ it.buyer = buyer.value; save(); scheduleUrl(); queuePush(it); });
-    buyer.addEventListener("change", function(){ addPerson(buyer.value); refresh(); });
-    buyer.addEventListener("blur", function(){ addPerson(buyer.value); refresh(); });
+    var buyer = document.createElement("select");
+    buyer.className = "buyer-sel";
+    buyer.setAttribute("aria-label", "采购人");
+    buyer.style.cssText = "font:inherit;font-size:11.5px;color:#7A7168;text-align:center;text-align-last:center;background:#F6F1E9;border:0;border-radius:7px;padding:3px 2px;width:100%;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer";
+    (function fillBuyer(){
+      buyer.innerHTML = "";
+      var blank = document.createElement("option");
+      blank.value = ""; blank.textContent = "未定";
+      buyer.appendChild(blank);
+      var names = state.people.slice();
+      if(it.buyer && names.indexOf(it.buyer) === -1) names.push(it.buyer);
+      names.forEach(function(p){
+        var o = document.createElement("option");
+        o.value = p; o.textContent = p;
+        buyer.appendChild(o);
+      });
+      buyer.value = (it.buyer || "").trim();
+    })();
+    buyer.addEventListener("change", function(){
+      it.buyer = buyer.value;
+      refresh(); save(); scheduleUrl(); queuePush(it);
+    });
     buyerWrap.appendChild(buyer);
 
     var del = document.createElement("button");
@@ -919,14 +934,14 @@
   /* 首次载入若来自分享链接，清洗掉 hash 前后多余状态 */
   save();
 
-  /* ---- 云端：启动即连接 + 每 5 秒自动同步 ---- */
+  /* ---- 云端：启动即连接 + 每 10 秒自动同步 ---- */
   if(cloudReady()){
     if(location.hash){ try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){} }
     connectCloud();
     setInterval(function(){
       if(document.hidden) return;
       syncPull();
-    }, 5000);
+    }, 10000);
     document.addEventListener("visibilitychange", function(){
       if(!document.hidden && cloudReady()) syncPull();
     });
