@@ -5,26 +5,134 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>周末聚餐 · 牛肉火锅采购清单</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
-<style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  :root{
-    --bg:#FAF6F0; --card:#fff; --ink:#1F1B16; --sub:#8C8279; --line:#EDE4D8;
-    --accent:#E2603A; --accent-soft:#FCEDE7; --done:#3F8F62;
-    --r:18px;
-    --sh:0 1px 2px rgba(31,27,22,.04),0 10px 26px rgba(31,27,22,.055);
-  }
-  html,body{margin:0;padding:0}
-  body{
-    background:var(--bg); color:var(--ink);
-    font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-    font-size:15px; line-height:1.5;
-    -webkit-font-smoothing:antialiased;
-    padding-bottom:60px;
-  }
-  .wrap{max-width:980px;margin:0 auto;padding:0 16px}
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<p>占位</p>
+
+<header class="top">
+  <div class="top-in">
+    <div class="head-row">
+      <div>
+        <h1>周末聚餐 · 牛肉火锅采购清单</h1>
+        <p class="sub">
+          <span>聚餐日期</span>
+          <input type="date" id="dateInput">
+          <span id="peopleText"></span>
+          <span id="buyerHint"></span>
+          <span id="syncDot"></span>
+        </p>
+      </div>
+      <div class="head-right">
+        <button class="gear" id="btnSet" type="button" aria-label="设置">⚙</button>
+        <div class="prog">
+          <div class="prog-num" id="progNum">0 <em>/ 0</em></div>
+          <div class="prog-lbl">已购置</div>
+        </div>
+      </div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="card tools">
+    <div class="seg" id="seg">
+      <button type="button" data-f="all" class="on">全部</button>
+      <button type="button" data-f="todo">待购置</button>
+      <button type="button" data-f="done">已购置</button>
+    </div>
+    <input class="search" id="search" placeholder="搜索菜名、规格或采购人">
+    <div class="actions">
+      <button class="btn primary" id="btnShare" type="button">复制分享链接</button>
+      <button class="btn ghost" id="btnReset" type="button">恢复默认</button>
+    </div>
+  </div>
+
+  <div class="catbar" id="catbar"></div>
+  <div id="list"></div>
+
+  <footer class="note">
+    牛肉建议当天早上买、让档口现切（吊龙、五花趾、牛胸油切薄片），买回来冰袋垫底放冷藏，涮前再取。<br>
+    点圆圈标记已购置，点名字可直接改字，右侧小框填写采购人；每个框底部可随时新增条目。<br>
+    已购置的勾选后 3 秒会自动沉到本框最下方；清单自动保存在这台设备，点「复制分享链接」可打包当前清单发给家人一起改。
+  </footer>
+</main>
+
+<datalist id="peopleList"></datalist>
+
+<!-- ===== 设置抽屉 ===== -->
+<div class="mask" id="mask"></div>
+<aside class="sheet" id="sheet" aria-label="设置">
+  <div class="sheet-head">
+    <h2>设置</h2>
+    <button class="sheet-close" id="btnCloseSet" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="sheet-body">
+
+    <div class="blk">
+      <div class="blk-title">聚餐人数</div>
+      <div class="stepper">
+        <button type="button" id="pMinus">−</button>
+        <input type="number" id="pInput" min="1" max="60" step="1">
+        <span class="stepper-unit">人</span>
+        <button type="button" id="pPlus">＋</button>
+      </div>
+      <div class="hint-line">人数只作参考标记，用于提醒每样分量够不够；改动不影响清单内容。</div>
+    </div>
+
+    <div class="blk">
+      <div class="blk-title">采购人名单</div>
+      <div class="chips" id="peopleChips"></div>
+      <div class="chip-add">
+        <input id="newPerson" placeholder="输入姓名，如：阿明">
+        <button type="button" id="btnAddPerson">添加</button>
+      </div>
+    </div>
+
+    <div class="blk">
+      <div class="blk-title">显示</div>
+      <div class="row-set">
+        <div class="lbl">隐藏已购置<small>买完的自动收起，只看没买的</small></div>
+        <label class="switch"><input type="checkbox" id="swHideDone"><span></span></label>
+      </div>
+      <div class="row-set">
+        <div class="lbl">紧凑行距<small>一屏能看更多条目</small></div>
+        <label class="switch"><input type="checkbox" id="swCompact"><span></span></label>
+      </div>
+    </div>
+
+    <div class="blk">
+      <div class="blk-title">云端同步（Supabase）</div>
+      <div class="cloud-status" id="cloudStatus"><b></b><span>未连接 · 数据只在本机</span></div>
+      <input class="field" id="cloudUrl" placeholder="项目地址，如 https://abcd.supabase.co">
+      <input class="field" id="cloudKey" placeholder="anon public key（公开密钥）">
+      <div class="grid2">
+        <button type="button" id="btnCloudSave">保存并连接</button>
+        <button type="button" id="btnCloudOff">断开连接</button>
+      </div>
+      <div class="hint-line">连上后，所有人打开同一页面共用一份清单，每 5 秒自动同步；正在输入时不会被打断。</div>
+    </div>
+
+    <div class="blk">
+      <div class="blk-title">数据</div>
+      <div class="grid2">
+        <button type="button" id="btnShare2">复制分享链接</button>
+        <button type="button" id="btnExport">导出备份</button>
+        <button type="button" id="btnImport">导入备份</button>
+        <button type="button" id="btnReset2">恢复默认清单</button>
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <button type="button" class="danger" id="btnClear">清空全部条目</button>
+      </div>
+      <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+      <div class="hint-line">导出会存成 .json 文件，换手机或换人接手时用「导入备份」还原。</div>
+    </div>
+
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
 </body>
 </html>
