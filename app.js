@@ -95,10 +95,8 @@
     if(!s.people.length) s.people = ["我","老婆","爸","妈"];
     (d && Array.isArray(d.items) ? d.items : []).forEach(function(it){
       if(!it || !it.name) return;
-      /* 汤底食材统一归入「汤底」分类（含旧数据迁移） */
       var cat = catOk(it.cat) ? it.cat : "misc";
       if(/^(牛杂|白萝卜|玉米|马蹄|牛骨|南姜|白胡椒)/.test(String(it.name))) cat = "soup";
-      /* 饮料零食水果归入「零食 / 其他」 */
       if(/^(可乐|雪碧|啤酒|西瓜|葡萄|饮料|水果|零食)/.test(String(it.name))) cat = "snack";
       s.items.push({
         id: it.id || uid(),
@@ -112,7 +110,6 @@
     return s;
   }
 
-  /* ---- base64 编解码（支持中文） ---- */
   function toB64(str){
     var bytes = new TextEncoder().encode(str), bin = "";
     for(var i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
@@ -130,7 +127,6 @@
     try { return JSON.parse(fromB64(decodeURIComponent(m[1]))); } catch(e){ return null; }
   }
 
-  /* ---- 状态 ---- */
   var state;
   var hashData = readHash();
   if(hashData){ state = normalize(hashData); }
@@ -146,7 +142,6 @@
   /* ================= 云端同步（Supabase REST） ================= */
   var CLOUD_KEY = "party_cloud_v1";
   var LIST_ID = "party";
-  /* 预置的云端配置：清空浏览器数据后仍会自动连上 */
   var DEFAULT_CLOUD = {
     url: "https://lpadnvotvikynrysojbm.supabase.co",
     key: "sb_publishable_bEo8gp_H5Cn5z2P8ZVku8g_Z58HNmKX"
@@ -200,7 +195,6 @@
     setCloudStatus("err", "同步失败 · " + (e && e.message ? e.message : "网络异常"));
   }
 
-  /* 单条上行 */
   function queuePush(it){
     if(!cloudReady() || !it.name.trim()) return;
     pendingIds[it.id] = 1;
@@ -257,7 +251,6 @@
     });
   }
 
-  /* 下拉合并 */
   function mergeRemote(rows){
     if(!cloudReady()) return;
     if(document.activeElement && listEl.contains(document.activeElement)) return;
@@ -284,7 +277,6 @@
       }
     });
 
-    /* 别处删除的条目同步移除 */
     if(cloudSeeded){
       var drop = [];
       for(var id in syncedIds){
@@ -376,7 +368,12 @@
 
   function liveItems(){ return state.items.filter(function(i){ return i.name.trim(); }); }
 
+  /* 连了云端就只留短链接，不再把整份清单塞进地址栏 */
   function syncUrl(){
+    if(cloudReady()){
+      if(location.hash){ try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} }
+      return;
+    }
     var url = location.origin + location.pathname + "#d=" + encodeURIComponent(toB64(JSON.stringify(snapshot())));
     try { history.replaceState(null, "", url); } catch(e){}
   }
@@ -393,7 +390,6 @@
     toast._t = setTimeout(function(){ toastEl.classList.remove("on"); }, 2000);
   }
 
-  /* ---- 采购人候选 ---- */
   function renderPeople(){
     peopleList.innerHTML = "";
     state.people.forEach(function(p){
@@ -401,7 +397,6 @@
       o.value = p;
       peopleList.appendChild(o);
     });
-    /* 设置里的名单 chip */
     peopleChips.innerHTML = "";
     if(!state.people.length){
       var e = document.createElement("span");
@@ -433,7 +428,6 @@
     renderPeople(); save(); scheduleUrl();
   }
 
-  /* ---- 计数刷新 ---- */
   function refresh(){
     var items = liveItems();
     var total = items.length;
@@ -460,12 +454,10 @@
     applyDisplay();
   }
 
-  /* ---- 显示设置落到页面 ---- */
   function applyDisplay(){
     document.body.classList.toggle("compact", !!state.settings.compact);
   }
 
-  /* ---- 排序：未购置在前，已购置沉底（新勾的排最后） ---- */
   function sortItems(arr){
     return arr.slice().sort(function(a,b){
       if(a.done !== b.done) return a.done ? 1 : -1;
@@ -475,7 +467,6 @@
   }
   var pendingMove = {};
 
-  /* ---- 单行 ---- */
   function makeRow(it){
     var li = document.createElement("li");
     li.className = "item" + (it.done ? " done" : "");
@@ -496,7 +487,6 @@
 
       if(it.done){
         li.classList.add("settling");
-        /* 停留 3 秒给人确认，再滑到该框最下方 */
         pendingMove[it.id] = setTimeout(function(){
           delete pendingMove[it.id];
           if(!it.done) return;
@@ -547,7 +537,6 @@
     return li;
   }
 
-  /* ---- 整体渲染 ---- */
   function render(){
     listEl.innerHTML = "";
     var q = query.trim().toLowerCase();
@@ -623,7 +612,6 @@
     }
   }
 
-  /* ---- 分类快捷导航（手机上一键跳转） ---- */
   var catbarEl = document.getElementById("catbar");
   function renderCatbar(){
     catbarEl.innerHTML = "";
@@ -645,7 +633,6 @@
   window.addEventListener("resize", measureHeader);
   window.addEventListener("orientationchange", function(){ setTimeout(measureHeader, 250); });
 
-  /* ---- 交互绑定 ---- */
   document.getElementById("seg").addEventListener("click", function(e){
     var b = e.target.closest("button[data-f]");
     if(!b) return;
@@ -667,7 +654,7 @@
 
   function copyLink(){
     syncUrl();
-    var url = location.href;
+    var url = location.origin + location.pathname;
     function fallback(){
       var ta = document.createElement("textarea");
       ta.value = url;
@@ -689,7 +676,6 @@
   document.getElementById("btnShare").addEventListener("click", copyLink);
   document.getElementById("btnShare2").addEventListener("click", copyLink);
 
-  /* ---- 设置抽屉 ---- */
   var maskEl  = document.getElementById("mask");
   var sheetEl = document.getElementById("sheet");
   var pInput  = document.getElementById("pInput");
@@ -721,7 +707,6 @@
   maskEl.addEventListener("click", closeSet);
   document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeSet(); });
 
-  /* ---- 云端同步连接设置 ---- */
   var cloudUrlEl = document.getElementById("cloudUrl");
   var cloudKeyEl = document.getElementById("cloudKey");
   cloudUrlEl.value = cloud.url || "";
@@ -777,7 +762,6 @@
     applyDisplay(); save(); scheduleUrl();
   });
 
-  /* 导出 / 导入 / 清空 / 重置 */
   document.getElementById("btnExport").addEventListener("click", function(){
     var data = snapshot();
     var blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
@@ -847,10 +831,8 @@
   render();
   measureHeader();
   setTimeout(measureHeader, 300);
-  /* 首次载入若来自分享链接，清洗掉 hash 前后多余状态 */
   save();
 
-  /* ---- 云端：启动即连接 + 每 5 秒自动同步 ---- */
   if(cloudReady()){
     if(location.hash){ try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){} }
     connectCloud();
